@@ -3,22 +3,24 @@
   "providerId": "claude",
   "title": "12月21日 08:44",
   "createdAt": 1785401963606,
-  "updatedAt": 1797813865493,
-  "lastResponseAt": 1789437468769,
-  "sessionId": "ed10c324-7f5e-4992-80c1-45db0d86a9d6",
+  "updatedAt": 1797814021748,
+  "lastResponseAt": 1797814021748,
+  "sessionId": "e2663b4c-75f7-4abe-96c1-344467f430b8",
   "selectedModel": "haiku",
   "providerState": {
-    "providerSessionId": "ed10c324-7f5e-4992-80c1-45db0d86a9d6"
+    "providerSessionId": "e2663b4c-75f7-4abe-96c1-344467f430b8",
+    "previousProviderSessionIds": [
+      "ed10c324-7f5e-4992-80c1-45db0d86a9d6"
+    ]
   },
-  "currentNote": "豆包视频解读/AI工具/Transformer可视化工具-20260403.sync-conflict-20260925-231125-42BUQHZ.md",
   "usage": {
     "model": "haiku",
-    "inputTokens": 162,
+    "inputTokens": 257,
     "cacheCreationInputTokens": 0,
-    "cacheReadInputTokens": 309632,
+    "cacheReadInputTokens": 67072,
     "contextWindow": 200000,
-    "contextWindowIsAuthoritative": true,
-    "contextTokens": 309794,
-    "percentage": 100
+    "contextTokens": 67329,
+    "percentage": 34,
+    "contextWindowIsAuthoritative": true
   }
 }
