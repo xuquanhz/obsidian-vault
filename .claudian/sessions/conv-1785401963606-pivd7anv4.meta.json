@@ -1,16 +1,16 @@
 {
   "id": "conv-1785401963606-pivd7anv4",
   "providerId": "claude",
-  "title": "Convert working directory to Obsidian MD",
-  "titleGenerationStatus": "success",
+  "title": "12月21日 08:44",
   "createdAt": 1785401963606,
-  "updatedAt": 1789437468769,
+  "updatedAt": 1797813865493,
   "lastResponseAt": 1789437468769,
   "sessionId": "ed10c324-7f5e-4992-80c1-45db0d86a9d6",
   "selectedModel": "haiku",
   "providerState": {
     "providerSessionId": "ed10c324-7f5e-4992-80c1-45db0d86a9d6"
   },
+  "currentNote": "豆包视频解读/AI工具/Transformer可视化工具-20260403.sync-conflict-20260925-231125-42BUQHZ.md",
   "usage": {
     "model": "haiku",
     "inputTokens": 162,
