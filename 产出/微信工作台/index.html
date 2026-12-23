@@ -270,170 +270,210 @@ footer b{color:var(--muted)}
 <script src="data.js"></script>
 <script>
 (function(){
-  const D = window.__WB_DATA__;
   const $ = s => document.querySelector(s);
   const fmt = n => (n||0).toLocaleString('zh-CN');
   const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-  // header
-  $('#dateStr').textContent = D.meta.date;
-  $('#winStr').textContent = D.meta.window.split(' ')[1] || '00:00–23:59';
-  $('#genStr').textContent = D.meta.generated_at;
-  $('#wxid').textContent = D.meta.wxid;
 
-  // KPI
-  $('#k-chats').textContent = D.overview.chats;
-  $('#k-msgs').textContent = fmt(D.overview.messages);
-  $('#k-sent').textContent = D.overview.sent;
-  $('#k-recv').textContent = D.overview.received;
-  $('#k-unread').innerHTML = fmt(D.overview.unread_chats) + '<small>会话</small> <span style="color:var(--dim)">/</span> ' + fmt(D.overview.unread_messages) + '<small>条</small>';
-  $('#k-todo').textContent = D.todos.length;
-  $('#k-work').innerHTML = D.overview.work_chats + '<small>工作</small> <span style="color:var(--dim)">/</span> ' + D.overview.life_chats + '<small>生活</small>';
-
-  // ---- todo tabs + list ----
-  const PRI_ORDER = {'高':0,'中':1,'低':2};
-  const TODASKS = [
-    {k:'all', t:'全部', f:()=>true},
-    {k:'high', t:'高优先', f:t=>t.priority==='高'},
-    {k:'mid', t:'中', f:t=>t.priority==='中'},
-    {k:'low', t:'低', f:t=>t.priority==='低'},
-  ];
-  let todoTab='all';
-  function renderTodos(){
-    const el = $('#todoList'); el.innerHTML='';
-    const list = D.todos.filter(TODASKS.find(x=>x.k===todoTab).f).sort((a,b)=>PRI_ORDER[a.priority]-PRI_ORDER[b.priority]);
-    if(!list.length){ el.innerHTML='<div style="padding:14px;color:var(--dim);font-size:12.5px">暂无</div>'; return; }
-    list.forEach(t=>{
-      const pri = t.priority==='高'?'p-high':t.priority==='中'?'p-mid':'p-low';
-      const div = document.createElement('div');
-      div.className = 'todo '+pri;
-      div.innerHTML = `
-        <div class="pri"></div>
-        <div class="main">
-          <div class="t1">
-            <span class="ttl">${esc(t.title)}</span>
-            <span class="tag gold">${esc(t.tag)}</span>
-            <span class="tag">${esc(t.priority)}</span>
-          </div>
-          <div class="desc">${esc(t.desc)}</div>
-          <div class="meta"><span>💬 <b>${esc(t.chat)}</b></span><span>👤 <b>${esc(t.person)}</b></span><span>🕐 <b>${esc(t.time)}</b></span></div>
-          <div class="src">溯源：chat=${esc(t.chat_username)} · server_id=${esc(t.server_id)} · ts=${esc(t.fulltime)}</div>
-        </div>`;
-      div.addEventListener('click', ()=> div.classList.toggle('open'));
-      el.appendChild(div);
+  /* ---------- 全量渲染 ---------- */
+  function render(D){
+    if(!D || !D.meta){ return; }
+    // 清空可重复渲染的容器
+    ['#todoTabs','#todoList','#timeline','#signalBoxes','#chatTabs','#chatList','#donutLegend','#hours','#hoursX','#peopleList'].forEach(sel=>{
+      const el = $(sel); if(el) el.innerHTML='';
     });
-  }
-  const tt = $('#todoTabs');
-  TODASKS.forEach(x=>{
-    const b = document.createElement('button');
-    b.className = 'tab'+(x.k===todoTab?' on':''); b.innerHTML = `${x.t}<span class="cnt">${D.todos.filter(x.f).length}</span>`;
-    b.onclick = ()=>{ todoTab=x.k; [...tt.children].forEach(c=>c.classList.remove('on')); b.classList.add('on'); renderTodos(); };
-    tt.appendChild(b);
-  });
-  renderTodos();
 
-  // ---- timeline ----
-  const TONE = {danger:'danger', warn:'warn', ad:'ad', info:''};
-  const tl = $('#timeline');
-  D.events.slice().sort((a,b)=> (b.time||'').localeCompare(a.time||'')).forEach(e=>{
-    const d = document.createElement('div');
-    d.className = 'ev ' + (TONE[e.tone]||'');
-    d.innerHTML = `<div class="eh"><span class="tm">${esc(e.time)}</span><span class="ty">${esc(e.type)}</span></div>
-      <div class="et">${esc(e.text)}</div><div class="ec">${esc(e.chat)} · ${esc(e.sender)} · srv ${esc(String(e.server_id).slice(0,10))}…</div>`;
-    tl.appendChild(d);
-  });
+    // header
+    $('#dateStr').textContent = D.meta.date;
+    $('#winStr').textContent = D.meta.window.split(' ')[1] || '00:00–23:59';
+    $('#genStr').textContent = D.meta.generated_at;
+    $('#wxid').textContent = D.meta.wxid;
 
-  // ---- signal boxes ----
-  const sig = [
-    {k:'work', n:D.overview.work_chats, m:D.overview.work_msgs, l:'工作', c:'var(--blue)'},
-    {k:'life', n:D.overview.life_chats, m:D.overview.life_msgs, l:'生活', c:'var(--green)'},
-    {k:'ad', n:D.overview.ad_chats, m:D.overview.ad_msgs, l:'营销/推送', c:'var(--amber)'},
-    {k:'sys', n:D.overview.sys_chats, m:D.overview.sys_msgs, l:'系统/工具', c:'var(--purple)'},
-  ];
-  const totalMsgs = D.overview.messages || 1;
-  const sb = $('#signalBoxes');
-  sig.forEach(s=>{
-    const d = document.createElement('div');
-    d.className = 'box '+s.k;
-    d.innerHTML = `<div class="v">${s.n}<small style="font-size:11px;color:var(--dim);margin-left:3px">会话 · ${s.m}条</small></div>
-      <div class="k">${s.l}</div><div class="bar"><i style="width:${Math.round(s.m/totalMsgs*100)}%;background:${s.c}"></i></div>`;
-    sb.appendChild(d);
-  });
-  $('#adCnt').textContent = D.overview.ad_msgs;
+    // KPI
+    $('#k-chats').textContent = D.overview.chats;
+    $('#k-msgs').textContent = fmt(D.overview.messages);
+    $('#k-sent').textContent = D.overview.sent;
+    $('#k-recv').textContent = D.overview.received;
+    $('#k-unread').innerHTML = fmt(D.overview.unread_chats) + '<small>会话</small> <span style="color:var(--dim)">/</span> ' + fmt(D.overview.unread_messages) + '<small>条</small>';
+    $('#k-todo').textContent = D.todos.length;
+    $('#k-work').innerHTML = D.overview.work_chats + '<small>工作</small> <span style="color:var(--dim)">/</span> ' + D.overview.life_chats + '<small>生活</small>';
 
-  // ---- chats ----
-  let chatFilter='all';
-  const CTABS = [
-    {k:'all', t:'全部', f:()=>true},
-    {k:'work', t:'工作', f:c=>c.signal==='work'},
-    {k:'life', t:'生活', f:c=>c.signal==='life'},
-    {k:'ad', t:'营销', f:c=>c.signal==='ad'},
-    {k:'sys', t:'系统', f:c=>c.signal==='sys'},
-  ];
-  const AV = {work:'g', life:'p', ad:'a', sys:'s'};
-  const BADGE = {work:['工作','g'], life:['生活','p'], ad:['营销','a'], sys:['系统','s']};
-  function renderChats(){
-    const el = $('#chatList'); el.innerHTML='';
-    const list = D.chats.filter(CTABS.find(x=>x.k===chatFilter).f);
-    list.forEach(c=>{
-      const b = BADGE[c.signal]||['其他','a'];
+    // todo tabs + list
+    const PRI_ORDER = {'高':0,'中':1,'低':2};
+    const TODASKS = [
+      {k:'all', t:'全部', f:()=>true},
+      {k:'high', t:'高优先', f:t=>t.priority==='高'},
+      {k:'mid', t:'中', f:t=>t.priority==='中'},
+      {k:'low', t:'低', f:t=>t.priority==='低'},
+    ];
+    let todoTab='all';
+    const tt = $('#todoTabs');
+    const renderTodos = ()=>{
+      const el = $('#todoList'); el.innerHTML='';
+      const list = D.todos.filter(TODASKS.find(x=>x.k===todoTab).f).sort((a,b)=>PRI_ORDER[a.priority]-PRI_ORDER[b.priority]);
+      if(!list.length){ el.innerHTML='<div style="padding:14px;color:var(--dim);font-size:12.5px">暂无</div>'; return; }
+      list.forEach(t=>{
+        const pri = t.priority==='高'?'p-high':t.priority==='中'?'p-mid':'p-low';
+        const div = document.createElement('div');
+        div.className = 'todo '+pri;
+        div.innerHTML = `
+          <div class="pri"></div>
+          <div class="main">
+            <div class="t1">
+              <span class="ttl">${esc(t.title)}</span>
+              <span class="tag gold">${esc(t.tag)}</span>
+              <span class="tag">${esc(t.priority)}</span>
+            </div>
+            <div class="desc">${esc(t.desc)}</div>
+            <div class="meta"><span>💬 <b>${esc(t.chat)}</b></span><span>👤 <b>${esc(t.person)}</b></span><span>🕐 <b>${esc(t.time)}</b></span></div>
+            <div class="src">溯源：chat=${esc(t.chat_username)} · server_id=${esc(t.server_id)} · ts=${esc(t.fulltime)}</div>
+          </div>`;
+        div.addEventListener('click', ()=> div.classList.toggle('open'));
+        el.appendChild(div);
+      });
+    };
+    TODASKS.forEach(x=>{
+      const b = document.createElement('button');
+      b.className = 'tab'+(x.k===todoTab?' on':''); b.innerHTML = `${x.t}<span class="cnt">${D.todos.filter(x.f).length}</span>`;
+      b.onclick = ()=>{ todoTab=x.k; [...tt.children].forEach(c=>c.classList.remove('on')); b.classList.add('on'); renderTodos(); };
+      tt.appendChild(b);
+    });
+    renderTodos();
+
+    // timeline
+    const TONE = {danger:'danger', warn:'warn', ad:'ad', info:''};
+    const tl = $('#timeline');
+    D.events.slice().sort((a,b)=> (b.time||'').localeCompare(a.time||'')).forEach(e=>{
+      const d = document.createElement('div');
+      d.className = 'ev ' + (TONE[e.tone]||'');
+      d.innerHTML = `<div class="eh"><span class="tm">${esc(e.time)}</span><span class="ty">${esc(e.type)}</span></div>
+        <div class="et">${esc(e.text)}</div><div class="ec">${esc(e.chat)} · ${esc(e.sender)} · srv ${esc(String(e.server_id).slice(0,10))}…</div>`;
+      tl.appendChild(d);
+    });
+
+    // signal boxes
+    const sig = [
+      {k:'work', n:D.overview.work_chats, m:D.overview.work_msgs, l:'工作', c:'var(--blue)'},
+      {k:'life', n:D.overview.life_chats, m:D.overview.life_msgs, l:'生活', c:'var(--green)'},
+      {k:'ad', n:D.overview.ad_chats, m:D.overview.ad_msgs, l:'营销/推送', c:'var(--amber)'},
+      {k:'sys', n:D.overview.sys_chats, m:D.overview.sys_msgs, l:'系统/工具', c:'var(--purple)'},
+    ];
+    const totalMsgs = D.overview.messages || 1;
+    const sb = $('#signalBoxes');
+    sig.forEach(s=>{
+      const d = document.createElement('div');
+      d.className = 'box '+s.k;
+      d.innerHTML = `<div class="v">${s.n}<small style="font-size:11px;color:var(--dim);margin-left:3px">会话 · ${s.m}条</small></div>
+        <div class="k">${s.l}</div><div class="bar"><i style="width:${Math.round(s.m/totalMsgs*100)}%;background:${s.c}"></i></div>`;
+      sb.appendChild(d);
+    });
+    $('#adCnt').textContent = D.overview.ad_msgs;
+
+    // chats
+    let chatFilter='all';
+    const CTABS = [
+      {k:'all', t:'全部', f:()=>true},
+      {k:'work', t:'工作', f:c=>c.signal==='work'},
+      {k:'life', t:'生活', f:c=>c.signal==='life'},
+      {k:'ad', t:'营销', f:c=>c.signal==='ad'},
+      {k:'sys', t:'系统', f:c=>c.signal==='sys'},
+    ];
+    const AV = {work:'g', life:'p', ad:'a', sys:'s'};
+    const BADGE = {work:['工作','g'], life:['生活','p'], ad:['营销','a'], sys:['系统','s']};
+    const renderChats = ()=>{
+      const el = $('#chatList'); el.innerHTML='';
+      const list = D.chats.filter(CTABS.find(x=>x.k===chatFilter).f);
+      list.forEach(c=>{
+        const b = BADGE[c.signal]||['其他','a'];
+        const d = document.createElement('div'); d.className='chat';
+        const initial = (c.name||'?').replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF\s]+/u,'').slice(0,1) || (c.name||'?').slice(0,1);
+        d.innerHTML = `<div class="av ${AV[c.signal]||'a'}">${esc(initial)}</div>
+          <div class="ci"><div class="cn">${esc(c.name)} <span class="badge ${b[1]}">${b[0]}</span></div>
+          <div class="cp">${esc(c.preview)}</div></div>
+          <div class="cm"><div class="t">${esc(c.last)}</div>${c.unread?`<div class="u">● ${c.unread}</div>`:''}<div class="c">${c.msgs}条</div></div>`;
+        el.appendChild(d);
+      });
+    };
+    const ct = $('#chatTabs');
+    CTABS.forEach(x=>{
+      const b = document.createElement('button');
+      b.className='tab'+(x.k===chatFilter?' on':''); b.innerHTML = `${x.t}<span class="cnt">${D.chats.filter(x.f).length}</span>`;
+      b.onclick = ()=>{ chatFilter=x.k; [...ct.children].forEach(c=>c.classList.remove('on')); b.classList.add('on'); renderChats(); };
+      ct.appendChild(b);
+    });
+    renderChats();
+
+    // donut
+    const TYPE_LABEL = {text:'文本',image:'图片',miniprogram:'小程序',other:'其他',file:'文件',quote:'引用',link:'链接',system:'系统',video_channel:'视频号',voice:'语音',video:'视频',emoji:'表情'};
+    const typeColors = ['#f0cf92','#5b8def','#3ecf8e','#9d7cf4','#f5a623','#ff6b6b','#6dd3e0','#c2b0ff','#8b97ab'];
+    const entries = Object.entries(D.overview.by_type||{}).sort((a,b)=>b[1]-a[1]);
+    const dtot = entries.reduce((s,e)=>s+e[1],0) || 1;
+    let stops=[], acc=0;
+    entries.forEach((e,i)=>{
+      const start = acc/dtot*100; acc += e[1]; const end = acc/dtot*100;
+      stops.push(`${typeColors[i%typeColors.length]} ${start}% ${end}%`);
+    });
+    $('#donut').style.background = `conic-gradient(${stops.join(',')})`;
+    $('#donutTotal').textContent = fmt(entries.reduce((s,e)=>s+e[1],0));
+    const lg = $('#donutLegend');
+    entries.slice(0,7).forEach((e,i)=>{
+      const d = document.createElement('div'); d.innerHTML = `<i style="background:${typeColors[i%typeColors.length]}"></i>${TYPE_LABEL[e[0]]||e[0]} <b>${e[1]}</b>`;
+      lg.appendChild(d);
+    });
+
+    // hours
+    const hours = D.overview.by_hour||[];
+    const max = Math.max(...hours, 1);
+    const hw = $('#hours');
+    hours.forEach((v,i)=>{
+      const d = document.createElement('div'); d.className='h'+(v===max?' peak':'');
+      d.innerHTML = `<i style="height:${Math.round(v/max*100)}%"></i>`; d.title=`${i}时 · ${v}条`;
+      hw.appendChild(d);
+    });
+    const hx = $('#hoursX');
+    ['0','6','12','18','23'].forEach(h=>{ const s=document.createElement('span'); s.textContent=h+'时'; hx.appendChild(s); });
+
+    // people
+    const pl = $('#peopleList');
+    (D.people||[]).forEach(p=>{
       const d = document.createElement('div'); d.className='chat';
-      const initial = (c.name||'?').replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF\s]+/u,'').slice(0,1) || (c.name||'?').slice(0,1);
-      d.innerHTML = `<div class="av ${AV[c.signal]||'a'}">${esc(initial)}</div>
-        <div class="ci"><div class="cn">${esc(c.name)} <span class="badge ${b[1]}">${b[0]}</span></div>
-        <div class="cp">${esc(c.preview)}</div></div>
-        <div class="cm"><div class="t">${esc(c.last)}</div>${c.unread?`<div class="u">● ${c.unread}</div>`:''}<div class="c">${c.msgs}条</div></div>`;
-      el.appendChild(d);
+      d.innerHTML = `<div class="av p">${esc((p.name||'?').slice(0,1))}</div>
+        <div class="ci"><div class="cn">${esc(p.name)}</div></div>
+        <div class="cm"><div class="c">${p.msgs} 条</div></div>`;
+      pl.appendChild(d);
     });
   }
-  const ct = $('#chatTabs');
-  CTABS.forEach(x=>{
-    const b = document.createElement('button');
-    b.className='tab'+(x.k===chatFilter?' on':''); b.innerHTML = `${x.t}<span class="cnt">${D.chats.filter(x.f).length}</span>`;
-    b.onclick = ()=>{ chatFilter=x.k; [...ct.children].forEach(c=>c.classList.remove('on')); b.classList.add('on'); renderChats(); };
-    ct.appendChild(b);
-  });
-  renderChats();
 
-  // ---- donut ----
-  const TYPE_LABEL = {text:'文本',image:'图片',miniprogram:'小程序',other:'其他',file:'文件',quote:'引用',link:'链接',system:'系统',video_channel:'视频号',voice:'语音',video:'视频',emoji:'表情'};
-  const typeColors = ['#f0cf92','#5b8def','#3ecf8e','#9d7cf4','#f5a623','#ff6b6b','#6dd3e0','#c2b0ff','#8b97ab'];
-  const entries = Object.entries(D.overview.by_type||{}).sort((a,b)=>b[1]-a[1]);
-  const dtot = entries.reduce((s,e)=>s+e[1],0) || 1;
-  let stops=[], acc=0;
-  entries.forEach((e,i)=>{
-    const start = acc/dtot*100; acc += e[1]; const end = acc/dtot*100;
-    stops.push(`${typeColors[i%typeColors.length]} ${start}% ${end}%`);
-  });
-  $('#donut').style.background = `conic-gradient(${stops.join(',')})`;
-  $('#donutTotal').textContent = fmt(Object.values(D.overview.by_type||{}).reduce((s,v)=>s+v,0));
-  const lg = $('#donutLegend');
-  entries.slice(0,7).forEach((e,i)=>{
-    const d = document.createElement('div'); d.innerHTML = `<i style="background:${typeColors[i%typeColors.length]}"></i>${TYPE_LABEL[e[0]]||e[0]} <b>${e[1]}</b>`;
-    lg.appendChild(d);
-  });
+  /* ---------- 首次渲染 ---------- */
+  render(window.__WB_DATA__);
 
-  // ---- hours ----
-  const hours = D.overview.by_hour||[];
-  const max = Math.max(...hours, 1);
-  const hw = $('#hours');
-  hours.forEach((v,i)=>{
-    const d = document.createElement('div'); d.className='h'+(v===max?' peak':'');
-    d.innerHTML = `<i style="height:${Math.round(v/max*100)}%"></i>`; d.title=`${i}时 · ${v}条`;
-    hw.appendChild(d);
-  });
-  const hx = $('#hoursX');
-  ['0','6','12','18','23'].forEach(h=>{ const s=document.createElement('span'); s.textContent=h+'时'; hx.appendChild(s); });
-
-  // ---- people ----
-  const pl = $('#peopleList');
-  (D.people||[]).forEach(p=>{
-    const d = document.createElement('div'); d.className='chat';
-    d.innerHTML = `<div class="av p">${esc((p.name||'?').slice(0,1))}</div>
-      <div class="ci"><div class="cn">${esc(p.name)}</div></div>
-      <div class="cm"><div class="c">${p.msgs} 条</div></div>`;
-    pl.appendChild(d);
-  });
+  /* ---------- 刷新按钮 ---------- */
+  const btn = $('#btnRefresh');
+  if(btn){
+    btn.addEventListener('click', ()=>{
+      if(btn.classList.contains('busy')) return;
+      btn.classList.add('busy');
+      const tx = btn.querySelector('.rf-tx'); if(tx) tx.textContent = '刷新中';
+      // 重新加载 data.js（带时间戳破除缓存），再重渲染
+      const old = document.querySelector('script[src^="data.js"]');
+      const s = document.createElement('script');
+      s.src = 'data.js?t=' + Date.now();
+      s.onload = ()=>{
+        try { render(window.__WB_DATA__); } catch(e){ console.error(e); }
+        btn.classList.remove('busy');
+        if(tx) tx.textContent = '刷新';
+        const t0 = Date.now();
+        // 短暂高亮提示
+        btn.style.boxShadow = '0 0 0 3px rgba(62,207,142,.35)';
+        setTimeout(()=>{ btn.style.boxShadow=''; }, 900);
+      };
+      s.onerror = ()=>{
+        btn.classList.remove('busy'); if(tx) tx.textContent = '刷新';
+        alert('刷新失败：无法读取 data.js。请确认 data.js 与 index.html 在同一目录。');
+      };
+      if(old) old.replaceWith(s); else document.body.appendChild(s);
+    });
+  }
 })();
 </script>
 </body>
