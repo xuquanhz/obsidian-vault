@@ -36,6 +36,14 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;
 .brand .sub{font-size:13px;color:var(--muted)}
 .brand .sub b{color:var(--gold2);font-weight:600}
 .headmeta{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.headrow{display:flex;align-items:center;gap:8px}
+.refresh{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:#0c1118;background:linear-gradient(90deg,var(--gold2),var(--gold));border:none;border-radius:999px;padding:8px 16px;cursor:pointer;box-shadow:0 6px 18px rgba(217,176,106,.28);transition:.2s}
+.refresh:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.refresh:active{transform:translateY(0)}
+.refresh.busy{pointer-events:none;opacity:.75}
+.refresh .rf-ic{display:inline-block;font-size:14px;line-height:1}
+.refresh.busy .rf-ic{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .pill{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--stroke);padding:7px 12px;border-radius:999px;backdrop-filter:blur(14px)}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}
 .dot.amber{background:var(--amber);box-shadow:0 0 10px var(--amber)}
@@ -175,7 +183,10 @@ footer b{color:var(--muted)}
     </div>
     <div class="headmeta">
       <span class="pill"><span class="dot"></span> 数据完整 · 无截断 · 无跳过分片</span>
-      <span class="pill"><span class="dot amber"></span> 生成于 <b id="genStr"></b></span>
+      <div class="headrow">
+        <span class="pill"><span class="dot amber"></span> 生成于 <b id="genStr"></b></span>
+        <button class="refresh" id="btnRefresh" title="重新读取数据并刷新视图"><span class="rf-ic">⟳</span><span class="rf-tx">刷新</span></button>
+      </div>
     </div>
   </header>
 
