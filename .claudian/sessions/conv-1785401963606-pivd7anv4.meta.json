@@ -3,8 +3,8 @@
   "providerId": "claude",
   "title": "12月21日 08:44",
   "createdAt": 1785401963606,
-  "updatedAt": 1797817529721,
-  "lastResponseAt": 1797817529721,
+  "updatedAt": 1798073177082,
+  "lastResponseAt": 1798073177082,
   "sessionId": "e2663b4c-75f7-4abe-96c1-344467f430b8",
   "selectedModel": "haiku",
   "providerState": {
@@ -15,12 +15,12 @@
   },
   "usage": {
     "model": "haiku",
-    "inputTokens": 655,
+    "inputTokens": 150,
     "cacheCreationInputTokens": 0,
-    "cacheReadInputTokens": 87424,
+    "cacheReadInputTokens": 148608,
     "contextWindow": 200000,
     "contextWindowIsAuthoritative": true,
-    "contextTokens": 88079,
-    "percentage": 44
+    "contextTokens": 148758,
+    "percentage": 74
   }
 }
