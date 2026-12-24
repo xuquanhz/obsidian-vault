@@ -250,6 +250,11 @@ footer b{color:var(--muted)}
   </div>
 
   <section class="card" style="margin-top:18px">
+    <div class="hd"><h2><span class="ic">📎</span>今日收到的文件</h2><span class="hint" id="filesHint">别人发给我的文件 · 不含我发出的</span></div>
+    <div class="bd" id="filesList"></div>
+  </section>
+
+  <section class="card" style="margin-top:18px">
     <div class="hd"><h2><span class="ic">☺</span>今日活跃联系人</h2><span class="hint">按今日发言条数</span></div>
     <div class="bd" id="peopleList"></div>
   </section>
@@ -263,7 +268,7 @@ footer b{color:var(--muted)}
 
   <footer>
     <div>数据来源：<b>wxkit 只读导出</b> · 本机微信 4.x · 账号 <b id="wxid"></b></div>
-    <div>一键刷新：本文件由工作台脚本重新生成</div>
+    <div>每日文件清单：<code>wxkit-整理/微信收到文件-YYYY-MM-DD.md</code>（脚本 <code>daily_files.py</code>）· 刷新：<code>python refresh.py</code></div>
   </footer>
 </div>
 
@@ -279,7 +284,7 @@ footer b{color:var(--muted)}
   function render(D){
     if(!D || !D.meta){ return; }
     // 清空可重复渲染的容器
-    ['#todoTabs','#todoList','#timeline','#signalBoxes','#chatTabs','#chatList','#donutLegend','#hours','#hoursX','#peopleList'].forEach(sel=>{
+    ['#todoTabs','#todoList','#timeline','#signalBoxes','#chatTabs','#chatList','#donutLegend','#hours','#hoursX','#peopleList','#filesList'].forEach(sel=>{
       const el = $(sel); if(el) el.innerHTML='';
     });
 
@@ -432,6 +437,35 @@ footer b{color:var(--muted)}
     });
     const hx = $('#hoursX');
     ['0','6','12','18','23'].forEach(h=>{ const s=document.createElement('span'); s.textContent=h+'时'; hx.appendChild(s); });
+
+    // files received today
+    const fl = $('#filesList');
+    const ft = (D.overview && D.overview.files_today) || {};
+    const fitems = ft.items || [];
+    if(!fitems.length){
+      fl.innerHTML = '<div style="padding:10px 4px;color:var(--dim);font-size:12.5px">今天没有收到文件</div>';
+    } else {
+      const EXT_CN = {docx:'Word',doc:'Word',xlsx:'Excel',xls:'Excel',pptx:'PPT',ppt:'PPT',pdf:'PDF',md:'Markdown',txt:'文本',zip:'压缩包',rar:'压缩包',png:'图片',jpg:'图片',jpeg:'图片',wps:'WPS',bin:'其他'};
+      const human = n => { n = Number(n)||0; const u=['B','KB','MB','GB']; let i=0; while(n>=1024 && i<u.length-1){n/=1024;i++;} return (i===0? n.toFixed(0): n.toFixed(1))+' '+u[i]; };
+      const rows = fitems.slice().sort((a,b)=> (a.time||'').localeCompare(b.time||''));
+      const head = `<div style="display:flex;gap:10px;font-size:11px;color:var(--dim);padding:0 6px 6px;border-bottom:1px solid var(--stroke);">
+        <span style="width:46px;flex:0 0 auto">时间</span><span style="flex:1;min-width:0">文件 · 发件人</span><span style="width:56px;text-align:right;flex:0 0 auto">大小</span></div>`;
+      let html = head;
+      rows.forEach(x=>{
+        const ext = (x.ext||'').toLowerCase();
+        const tlabel = EXT_CN[ext] || ext || '文件';
+        html += `<div style="display:flex;gap:10px;align-items:center;padding:8px 6px;border-bottom:1px dashed var(--stroke);">
+          <span style="width:46px;flex:0 0 auto;font-size:11.5px;color:var(--gold2);font-variant-numeric:tabular-nums">${esc(x.time||'')}</span>
+          <span style="flex:1;min-width:0">
+            <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(x.name||'')}">📄 ${esc(x.name||'(无文件名)')}</div>
+            <div style="font-size:11px;color:var(--dim);margin-top:2px">${esc(x.sender||'')} · ${esc(x.chat||'')} · <span style="color:var(--muted)">${esc(tlabel)}</span></div>
+          </span>
+          <span style="width:56px;text-align:right;flex:0 0 auto;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums">${human(x.bytes)}</span>
+        </div>`;
+      });
+      html += `<div style="padding:9px 6px 2px;font-size:11.5px;color:var(--dim)">共 <b style="color:var(--text)">${fitems.length}</b> 个文件，合计 <b style="color:var(--text)">${human(ft.total_bytes||fitems.reduce((s,x)=>s+(x.bytes||0),0))}</b>${ft.sent?`（另有我发出的 ${ft.sent} 个未计）`:''}</div>`;
+      fl.innerHTML = html;
+    }
 
     // people
     const pl = $('#peopleList');

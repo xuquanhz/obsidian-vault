@@ -21,6 +21,7 @@ def run_json(args):
 
 def main():
     day = sys.argv[1] if len(sys.argv) > 1 else datetime.date.today().isoformat()
+    # 索引若过期，先增量同步（抓不到当天新消息时才需要；失败不阻断）
     since, until = f"{day} 00:00:00", f"{day} 23:59:59"
     raw = run_json(["new-messages", "--since", since, "--until", until, "--tz", TZ,
                     "--limit-chats", "100", "--messages-per-chat", "100", "--max-bytes", "8000000", "--raw"])
@@ -66,7 +67,12 @@ def main():
                      "by_type": stats.get("by_type", {}), "by_hour": stats.get("by_hour", []),
                      "top_chats": [{"name": t["display_name"], "count": t["count"], "sent": t["sent_count"], "recv": t["received_count"]} for t in stats.get("top_chats", [])[:8]],
                      "files_today": {"count": exf.get("count", 0), "received": exf.get("received", 0), "sent": exf.get("sent", 0),
-                                     "total_bytes": exf.get("known_total_bytes", 0), "items": []},
+                                     "total_bytes": exf.get("known_total_bytes", 0),
+                                     "items": [{"name": x.get("title", ""), "chat": x.get("chat_name", ""),
+                                                "sender": x.get("sender_name", ""), "ext": x.get("fileext", ""),
+                                                "bytes": x.get("total_bytes", 0),
+                                                "time": datetime.datetime.fromtimestamp(x.get("create_time", 0), tz).strftime("%H:%M")}
+                                               for x in (exf.get("details") or []) if not x.get("is_self")]},
                      "money_today": {"count": exm.get("count", 0)}},
         "todos": [], "events": [],
         "chats": [{"name": c["display_name"], "username": c["username"], "kind": c["kind"], "is_group": c["is_group"],
