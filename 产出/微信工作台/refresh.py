@@ -33,11 +33,24 @@ def main():
     # 复用上一次的分类规则（未出现的新会话默认 other）
     prev_path = os.path.join(OUT_DIR, "data.js")
     sig_map = {}
+    prev_todos, prev_events = [], []
+    # 优先读 data.js；若不存在则从 index.html 内嵌数据里取
+    prev_text = ""
     if os.path.exists(prev_path):
+        prev_text = io.open(prev_path, encoding="utf-8").read()
+    else:
+        ip = os.path.join(OUT_DIR, "index.html")
+        if os.path.exists(ip):
+            ht = io.open(ip, encoding="utf-8").read()
+            k = ht.find("window.__WB_DATA__ = ")
+            if k >= 0:
+                prev_text = ht[k:ht.find("</script>", k)]
+    if prev_text:
         try:
-            s = io.open(prev_path, encoding="utf-8").read()
-            prev = json.loads(s.split("=", 1)[1].strip().rstrip(";"))
+            prev = json.loads(prev_text.split("=", 1)[1].strip().rstrip(";"))
             sig_map = {c["name"]: c["signal"] for c in prev.get("chats", [])}
+            prev_todos = prev.get("todos") or []
+            prev_events = prev.get("events") or []
         except Exception:
             pass
 
@@ -74,7 +87,7 @@ def main():
                                                 "time": datetime.datetime.fromtimestamp(x.get("create_time", 0), tz).strftime("%H:%M")}
                                                for x in (exf.get("details") or []) if not x.get("is_self")]},
                      "money_today": {"count": exm.get("count", 0)}},
-        "todos": [], "events": [],
+        "todos": prev_todos, "events": prev_events,
         "chats": [{"name": c["display_name"], "username": c["username"], "kind": c["kind"], "is_group": c["is_group"],
                    "msgs": c["message_count"], "unread": c["unread_count"], "signal": c["signal"],
                    "last": datetime.datetime.fromtimestamp(c["last_timestamp"], tz).strftime("%H:%M"),
@@ -85,8 +98,18 @@ def main():
                   "signal_rule": "按会话来源与内容判定 work/life/ad/sys（人工复核后的规则表）",
                   "privacy": ["手机号/身份证/银行卡号在前端脱敏显示，点击才展开", "输出目录在 xwechat_files 之外", "不写回微信原库"]},
     }
-    io.open(os.path.join(OUT_DIR, "data.js"), "w", encoding="utf-8", newline="\n").write(
-        "window.__WB_DATA__ = " + json.dumps(data, ensure_ascii=False) + ";\n")
+    payload = "window.__WB_DATA__ = " + json.dumps(data, ensure_ascii=False) + ";"
+    io.open(os.path.join(OUT_DIR, "data.js"), "w", encoding="utf-8", newline="\n").write(payload + "\n")
+    # 单文件自包含：同步更新 index.html 中内嵌的 window.__WB_DATA__ 块
+    ip = os.path.join(OUT_DIR, "index.html")
+    if os.path.exists(ip):
+        ht = io.open(ip, encoding="utf-8").read()
+        k = ht.find("window.__WB_DATA__ = ")
+        if k >= 0:
+            e = ht.find("</script>", k)
+            if e > k:
+                ht = ht[:k] + payload + "\n" + ht[e:]
+                io.open(ip, "w", encoding="utf-8", newline="\n").write(ht)
     print(f"已刷新 {day}：{len(chats)} 会话 / {data['overview']['messages']} 条消息")
     print("提示：待办(todos)与事件(events)为人工复核结论，本脚本只刷新客观统计；如需更新请重新运行生成逻辑。")
 
